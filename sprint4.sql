@@ -70,3 +70,72 @@ FROM VIP_Stats AS v
 INNER JOIN users_combined AS u
 USING(user_id)
 ORDER BY total_sales DESC
+
+
+-- Ejercicio 2
+
+WITH sales_details AS (
+SELECT
+  s.date,
+  ROUND(s.total_sales,2) AS current_day_sales, 
+  ROUND(LAG(s.total_sales) OVER (ORDER by s.date ASC),2) AS previuos_day_sale,
+FROM `sprint3-analytics-agustinp.sprint3_gold.mv_daily_sales` AS s)
+SELECT * , ROUND(((current_day_sales/ previuos_day_sale  ) - 1) * 100 ,2) AS percent_sales_variations
+FROM sales_details
+ORDER BY date DESC
+
+
+-- Ejercicio 3
+
+SELECT *,
+  SUM(s.total_sales) 
+    OVER (PARTITION BY EXTRACT(YEAR FROM s.date) 
+    ORDER BY s.date ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ytd_sales
+FROM `sprint3-analytics-agustinp.sprint3_gold.mv_daily_sales` AS s
+ORDER BY s.date DESC
+
+
+-- Ejercicio 4
+WITH user_transactions AS (
+ SELECT 
+  t.user_id , 
+  t.amount,
+  t.timestamp,
+  ROW_NUMBER() OVER (PARTITION BY t.user_id ORDER BY t.timestamp ASC ) AS row_number
+FROM `sprint3-analytics-agustinp.sprint3_silver.transactions_clean` AS t
+QUALIFY ROW_NUMBER() OVER (PARTITION BY t.user_id ORDER BY DATE(t.timestamp) ASC ) < 4)
+SELECT 
+  u.user_id, 
+  CONCAT(u.name, ' ', u.surname) AS full_name, 
+  u.email, 
+  ROUND(AVG(t.amount),2) AS avg_amount,
+  MAX(IF(t.row_number =3,   t.amount, NULL)) AS third_purchase_amount,
+  MAX(IF(t.row_number =3,   DATE(t.timestamp), NULL)) AS third_purchase_date
+FROM user_transactions AS t
+INNER JOIN `sprint3-analytics-agustinp.sprint3_silver.users_combined` AS u
+USING (user_id)
+GROUP BY u.user_id, full_name, email
+HAVING COUNT(*) = 3
+
+
+
+
+-- ***************
+-- ** NIVEL III **
+-- ***************
+
+-- Ejercicion 1
+
+WITH product_ids AS (
+ SELECT * EXCEPT(product_ids) 
+FROM `sprint3-analytics-agustinp.sprint3_silver.transactions_clean` AS t
+CROSS JOIN UNNEST(t.product_ids) AS product_id
+WHERE t.declined = 0)
+SELECT i.transaction_id, i.timestamp, i.amount AS total_ticket, i.product_id AS product_sku, p.name AS product_name, p.price AS product_price
+FROM product_ids AS i
+INNER JOIN `sprint3-analytics-agustinp.sprint3_silver.products_clean` AS p
+USING (product_id)
+ORDER BY i.transaction_id
+
+
+-- 
