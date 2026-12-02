@@ -126,16 +126,43 @@ HAVING COUNT(*) = 3
 
 -- Ejercicion 1
 
+CREATE OR REPLACE TABLE `sprint3-analytics-agustinp.sprint3_gold.dim_transactions_flat` AS
 WITH product_ids AS (
- SELECT * EXCEPT(product_ids) 
-FROM `sprint3-analytics-agustinp.sprint3_silver.transactions_clean` AS t
-CROSS JOIN UNNEST(t.product_ids) AS product_id
-WHERE t.declined = 0)
+  SELECT * EXCEPT(product_ids) 
+  FROM `sprint3-analytics-agustinp.sprint3_silver.transactions_clean` AS t
+  CROSS JOIN UNNEST(t.product_ids) AS product_id
+  WHERE t.declined = 0)
 SELECT i.transaction_id, i.timestamp, i.amount AS total_ticket, i.product_id AS product_sku, p.name AS product_name, p.price AS product_price
 FROM product_ids AS i
 INNER JOIN `sprint3-analytics-agustinp.sprint3_silver.products_clean` AS p
 USING (product_id)
-ORDER BY i.transaction_id
 
+-- Ejercicio 2
 
--- 
+SELECT 
+  t.product_sku , 
+  t.product_name, COUNT(*) AS total_sales,
+  RANK() OVER (ORDER BY COUNT(*) DESC) AS rank_sales,
+FROM `sprint3-analytics-agustinp.sprint3_gold.dim_transactions_flat` AS t
+GROUP BY t.product_sku, t.product_name
+QUALIFY rank_sales < 6
+
+-- Ejercicio 3
+
+CREATE FUNCTION sprint3_gold.calculate_tax(amount FLOAT64 , tax_rate_percentaje FLOAT64)
+RETURNS FLOAT64
+AS (
+  amount * ((tax_rate_percentaje / 100) + 1)
+)
+
+CREATE OR REPLACE TABLE `sprint3-analytics-agustinp.sprint3_gold.dim_transactions_flat` AS
+WITH product_ids AS (
+  SELECT * EXCEPT(product_ids) 
+  FROM `sprint3-analytics-agustinp.sprint3_silver.transactions_clean` AS t
+  CROSS JOIN UNNEST(t.product_ids) AS product_id
+  WHERE t.declined = 0)
+SELECT i.transaction_id, i.timestamp, i.amount AS total_ticket, i.product_id AS product_sku, p.name AS product_name, p.price AS product_price , 
+  sprint3_gold.calculate_tax(p.price, 21) AS product_price_tax_inc
+FROM product_ids AS i
+INNER JOIN `sprint3-analytics-agustinp.sprint3_silver.products_clean` AS p
+USING (product_id)
