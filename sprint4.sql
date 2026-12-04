@@ -166,3 +166,4 @@ SELECT i.transaction_id, i.timestamp, i.amount AS total_ticket, i.product_id AS 
 FROM product_ids AS i
 INNER JOIN `sprint3-analytics-agustinp.sprint3_silver.products_clean` AS p
 USING (product_id)
+
