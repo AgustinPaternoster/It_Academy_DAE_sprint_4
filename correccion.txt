@@ -1,0 +1,10 @@
+1_ poner comentario / sobre el filtrado
+2_ agregar pantallazon de detalle
+4_ revisar si falta visualizacion
+1- 2 , revisar visualizacion
+2-2 usar safe_divide
+2_3 - revisar el select
+2_4 revisar el decline
+3_2 revisar top productois
+
+
