@@ -73,26 +73,37 @@ ORDER BY total_sales DESC
 
 
 -- Ejercicio 2
-
 WITH sales_details AS (
+  SELECT
+    s.date,
+    ROUND(s.total_sales, 2) AS current_day_sales,
+    ROUND(LAG(s.total_sales) OVER (ORDER BY s.date ASC), 2) AS previous_day_sale
+  FROM `sprint3-analytics-agustinp.sprint3_gold.mv_daily_sales` AS s
+)
 SELECT
-  s.date,
-  ROUND(s.total_sales,2) AS current_day_sales, 
-  ROUND(LAG(s.total_sales) OVER (ORDER by s.date ASC),2) AS previuos_day_sale,
-FROM `sprint3-analytics-agustinp.sprint3_gold.mv_daily_sales` AS s)
-SELECT * , ROUND(((current_day_sales/ previuos_day_sale  ) - 1) * 100 ,2) AS percent_sales_variations
+  *,
+  ROUND((SAFE_DIVIDE(current_day_sales, previous_day_sale) - 1) * 100, 2) AS percent_sales_variations
 FROM sales_details
-ORDER BY date DESC
+ORDER BY date DESC;
 
 
 -- Ejercicio 3
 
-SELECT *,
-  SUM(s.total_sales) 
-    OVER (PARTITION BY EXTRACT(YEAR FROM s.date) 
-    ORDER BY s.date ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ytd_sales
+SELECT
+  date, round(total_sales, 2) as total_sales, 
+  ROUND(
+    CAST(
+      SUM(s.total_sales) OVER (
+        PARTITION BY EXTRACT(YEAR FROM s.date)
+        ORDER BY s.date ASC
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) AS NUMERIC
+    ),
+    2
+  ) AS ytd_sales
 FROM `sprint3-analytics-agustinp.sprint3_gold.mv_daily_sales` AS s
-ORDER BY s.date DESC
+ORDER BY s.date DESC;
+
 
 
 -- Ejercicio 4
@@ -103,6 +114,7 @@ WITH user_transactions AS (
   t.timestamp,
   ROW_NUMBER() OVER (PARTITION BY t.user_id ORDER BY t.timestamp ASC ) AS row_number
 FROM `sprint3-analytics-agustinp.sprint3_silver.transactions_clean` AS t
+FROM t.declined = 0
 QUALIFY ROW_NUMBER() OVER (PARTITION BY t.user_id ORDER BY DATE(t.timestamp) ASC ) < 4)
 SELECT 
   u.user_id, 
